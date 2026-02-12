@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Math Invaders - Opérations à Trous</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Roboto:wght@400;700&display=swap');
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0d0d15;
+            color: white;
+            font-family: 'Roboto', sans-serif;
+            overflow: hidden; /* Empêche le scroll pendant le jeu */
+            touch-action: none; /* Empêche le zoom tactile */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            height: 100%;
+            max-height: 800px;
+            background: radial-gradient(circle at bottom, #1b1b2a 0%, #000000 100%);
+            border: 2px solid #333;
+            box-shadow: 0 0 20px rgba(0, 150, 255, 0.2);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI Overlay (Top Bar) */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 12px;
+            z-index: 10;
+        }
+
+        .hud-text {
+            color: #fff;
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        /* Math Interface Overlay */
+        #math-interface {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 55%; /* Prend la moitié basse de l'écran */
+            background: rgba(13, 13, 21, 0.95);
+            border-top: 4px solid #4CAF50;
+            border-top-left-radius: 20px;
+            border-top-right-radius: 20px;
+            display: none; /* Caché par défaut */
+            flex-direction: column;
+            align-items: center;
+            padding: 10px;
+            box-sizing: border-box;
+            z-index: 20;
+            transition: transform 0.3s ease-out;
+        }
+
+        #question-display {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 24px;
+            color: #FFD700;
+            margin: 15px 0;
+            text-align: center;
+            letter-spacing: 2px;
+        }
+
+        #answer-input {
+            font-size: 32px;
+            background: #222;
+            color: white;
+            border: 2px solid #555;
+            padding: 10px;
+            width: 150px;
+            text-align: center;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-family: 'Press Start 2P', cursive;
+        }
+
+        /* Keypad Styling */
+        #keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            width: 100%;
+            max-width: 350px;
+            flex-grow: 1;
+        }
+
+        .key {
+            background: #3a3a4d;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.1s;
+            box-shadow: 0 4px 0 #222;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .key:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+
+        .key-num { background: #4a4a6a; }
+        .key-clear { background: #d32f2f; font-size: 16px; }
+        .key-validate { background: #388E3C; font-size: 16px; grid-column: span 3; margin-top: 5px;}
+
+        /* Timers */
+        #math-timer-bar {
+            width: 100%;
+            height: 10px;
+            background: #333;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+        #math-timer-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #4CAF50, #FFEB3B, #F44336);
+            transform-origin: left;
+            transition: width 1s linear;
+        }
+
+        /* Phase Indicator */
+        #phase-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: 'Press Start 2P', cursive;
+            font-size: 20px;
+            color: white;
+            text-shadow: 3px 3px 0 #000;
+            text-align: center;
+            z-index: 30;
+            pointer-events: none;
+            display: none;
+        }
+
+        /* Start / Game Over Screen */
+        #modal-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            text-align: center;
+        }
+
+        h1 { font-family: 'Press Start 2P', cursive; color: #4CAF50; font-size: 28px; line-height: 1.5; margin-bottom: 10px;}
+        p { font-size: 18px; max-width: 80%; line-height: 1.4; color: #ccc; }
+        
+        .btn-start {
+            background: #2196F3;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 20px;
+            font-family: 'Press Start 2P', cursive;
+            cursor: pointer;
+            margin-top: 20px;
+            border-radius: 8px;
+            box-shadow: 0 6px 0 #0d47a1;
+            animation: pulse 1.5s infinite;
+        }
+        .btn-start:active { top: 4px; box-shadow: none; transform: translateY(4px); animation: none; }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        /* Shoot Timer Overlay */
+        #shoot-timer {
+            position: absolute;
+            top: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: 'Press Start 2P', cursive;
+            font-size: 16px;
+            color: #FF5722;
+            display: none;
+            z-index: 15;
+            text-shadow: 2px 2px 0 black;
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="ui-layer">
+        <div class="hud-text">SCORE: <span id="score-display">0</span></div>
+        <div class="hud-text">QUESTION: <span id="level-display">1</span>/20</div>
+    </div>
+
+    <!-- Shoot Phase Timer -->
+    <div id="shoot-timer">TEMPS DE TIR: <span id="shoot-time-val">10</span></div>
+
+    <!-- Big Text Notifications -->
+    <div id="phase-indicator">PHASE DE TIR !</div>
+
+    <!-- Math Interface -->
+    <div id="math-interface">
+        <div id="math-timer-bar"><div id="math-timer-fill"></div></div>
+        <div id="question-display">5 + ? = 12</div>
+        <div id="answer-input"></div>
+        <div id="keypad">
+            <button class="key key-num" onclick="inputDigit(1)">1</button>
+            <button class="key key-num" onclick="inputDigit(2)">2</button>
+            <button class="key key-num" onclick="inputDigit(3)">3</button>
+            <button class="key key-num" onclick="inputDigit(4)">4</button>
+            <button class="key key-num" onclick="inputDigit(5)">5</button>
+            <button class="key key-num" onclick="inputDigit(6)">6</button>
+            <button class="key key-num" onclick="inputDigit(7)">7</button>
+            <button class="key key-num" onclick="inputDigit(8)">8</button>
+            <button class="key key-num" onclick="inputDigit(9)">9</button>
+            <button class="key key-clear" onclick="clearInput()">EFFACER</button>
+            <button class="key key-num" onclick="inputDigit(0)">0</button>
+            <button class="key key-validate" onclick="validateAnswer()">VALIDER</button>
+        </div>
+    </div>
+
+    <!-- Start/End Screen -->
+    <div id="modal-screen">
+        <h1 id="modal-title">MATH<br>INVADERS</h1>
+        <p id="modal-desc">
+            Les aliens attaquent !<br><br>
+            1. Résous l'opération à trou.<br>
+            2. Tu as 20 secondes.<br>
+            3. Si c'est juste, tu as 10 secondes pour tirer !<br>
+            4. Utilise la souris ou le doigt pour bouger et tirer.
+        </p>
+        <button class="btn-start" onclick="startGame()">JOUER</button>
+    </div>
+</div>
+
+<script>
+    /* --- CONFIGURATION & ASSETS --- */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Images
+    const imgPlayer = new Image(); imgPlayer.src = 'playerShip1_red.png';
+    const imgLaser = new Image(); imgLaser.src = 'laserRed13.png';
+    const enemyImages = [];
+    for(let i=1; i<=5; i++) {
+        const img = new Image();
+        img.src = `enemyBlack${i}.png`;
+        enemyImages.push(img);
+    }
+
+    /* --- SOUND ENGINE (Web Audio API) --- */
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playLaserSound() {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.1);
+    }
+
+    function playExplosionSound() {
+        const bufferSize = audioCtx.sampleRate * 0.3;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1000, audioCtx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + 0.3);
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start();
+    }
+
+    /* --- GAME STATE VARIABLES --- */
+    let gameState = 'MENU'; // MENU, MATH, SHOOT, GAMEOVER, WIN
+    let score = 0;
+    let questionIndex = 0;
+    let maxQuestions = 20;
+    
+    // Timers
+    let mathTimer = 20;
+    let shootTimer = 10;
+    let mathInterval = null;
+    let shootInterval = null;
+    let lastTime = 0;
+
+    // Entities
+    let player = { x: 0, y: 0, width: 50, height: 40, speed: 300, isShooting: false, lastShot: 0 };
+    let bullets = [];
+    let enemies = [];
+    let particles = []; // Explosions
+
+    // Math Logic
+    let currentQuestion = {};
+    let userAnswer = "";
+
+    // Animation Logic
+    let isAnimatingDescent = false;
+    let descentProgress = 0;
+    let descentTargetY = 0;
+
+    /* --- INITIALIZATION --- */
+    function resizeCanvas() {
+        const container = document.getElementById('game-container');
+        canvas.width = container.clientWidth;
+        canvas.height = container.clientHeight;
+        player.y = canvas.height - 80;
+        player.x = canvas.width / 2 - player.width / 2;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    /* --- INPUT HANDLING --- */
+    let inputX = canvas.width / 2;
+
+    canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        inputX = e.clientX - rect.left;
+    });
+    canvas.addEventListener('mousedown', () => {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        player.isShooting = true;
+    });
+    canvas.addEventListener('mouseup', () => player.isShooting = false);
+
+    canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        inputX = e.touches[0].clientX - rect.left;
+        player.isShooting = true; 
+    }, {passive: false});
+    canvas.addEventListener('touchstart', (e) => {
+         if (audioCtx.state === 'suspended') audioCtx.resume();
+         e.preventDefault();
+         player.isShooting = true;
+         const rect = canvas.getBoundingClientRect();
+         inputX = e.touches[0].clientX - rect.left;
+    }, {passive: false});
+    canvas.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        player.isShooting = false;
+    });
+
+    /* --- MATH LOGIC --- */
+    function generateQuestion() {
+        const type = Math.random() > 0.5 ? 'add' : 'sub';
+        let a, b, result;
+        
+        if (type === 'add') {
+            result = Math.floor(Math.random() * 15) + 5;
+            a = Math.floor(Math.random() * (result - 1)) + 1;
+            b = result - a;
+        } else {
+            a = Math.floor(Math.random() * 18) + 2;
+            b = Math.floor(Math.random() * a);
+            result = a - b;
+        }
+
+        const hideA = Math.random() > 0.5;
+        let text = "";
+        let answer = 0;
+
+        if (type === 'add') {
+            if (hideA) { text = `? + ${b} = ${result}`; answer = a; } 
+            else { text = `${a} + ? = ${result}`; answer = b; }
+        } else {
+            if (hideA) { text = `? - ${b} = ${result}`; answer = a; } 
+            else { text = `${a} - ? = ${result}`; answer = b; }
+        }
+
+        return { text, answer };
+    }
+
+    /* --- GAME LOOP FUNCTIONS --- */
+    function startGame() {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        score = 0;
+        questionIndex = 0;
+        enemies = [];
+        bullets = [];
+        player.x = canvas.width/2;
+        
+        document.getElementById('modal-screen').style.display = 'none';
+        document.getElementById('ui-layer').style.display = 'flex';
+        
+        startMathPhase();
+        
+        if(!lastTime) {
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+    }
+
+    function startMathPhase() {
+        gameState = 'MATH';
+        questionIndex++;
+        
+        spawnEnemyRow();
+
+        document.getElementById('level-display').innerText = `${questionIndex}/${maxQuestions}`;
+        document.getElementById('math-interface').style.display = 'flex';
+        document.getElementById('shoot-timer').style.display = 'none';
+        
+        currentQuestion = generateQuestion();
+        document.getElementById('question-display').innerText = currentQuestion.text;
+        userAnswer = "";
+        updateInputDisplay();
+
+        mathTimer = 20;
+        document.getElementById('math-timer-fill').style.width = '100%';
+        
+        if(mathInterval) clearInterval(mathInterval);
+        mathInterval = setInterval(() => {
+            mathTimer--;
+            const pct = (mathTimer / 20) * 100;
+            document.getElementById('math-timer-fill').style.width = `${pct}%`;
+            
+            if (mathTimer <= 0) {
+                endMathPhase(false);
+            }
+        }, 1000);
+    }
+
+    function endMathPhase(success) {
+        clearInterval(mathInterval);
+        document.getElementById('math-interface').style.display = 'none';
+        
+        if (success) {
+            showNotification("BRAVO ! TIRE !");
+            startShootPhase();
+        } else {
+            showNotification("DOMMAGE...");
+            triggerDescentAnimation();
+        }
+    }
+
+    function triggerDescentAnimation() {
+        isAnimatingDescent = true;
+        descentProgress = 0;
+        const jump = 60;
+        enemies.forEach(e => e.startDescentY = e.y);
+        
+        // On attend la fin de l'animation pour décider de la suite
+        setTimeout(() => {
+            isAnimatingDescent = false;
+            if(checkEnemiesBottom()) {
+                gameOver();
+            } else {
+                if(questionIndex < maxQuestions) {
+                    startMathPhase();
+                } else {
+                    winGame();
+                }
+            }
+        }, 1000);
+    }
+
+    function startShootPhase() {
+        gameState = 'SHOOT';
+        shootTimer = 10;
+        document.getElementById('shoot-timer').style.display = 'block';
+        document.getElementById('shoot-time-val').innerText = shootTimer;
+
+        if(shootInterval) clearInterval(shootInterval);
+        shootInterval = setInterval(() => {
+            shootTimer--;
+            document.getElementById('shoot-time-val').innerText = shootTimer;
+            if(shootTimer <= 0) {
+                clearInterval(shootInterval);
+                document.getElementById('shoot-timer').style.display = 'none';
+                if(questionIndex < maxQuestions) {
+                    startMathPhase();
+                } else {
+                    winGame();
+                }
+            }
+        }, 1000);
+    }
+
+    /* --- LOGIC HELPERS --- */
+    function spawnEnemyRow() {
+        const cols = 6;
+        const padding = 10;
+        const availableWidth = canvas.width - (padding * 2);
+        const enemyWidth = 40;
+        const spacing = (availableWidth - (cols * enemyWidth)) / (cols + 1);
+        const yPos = 50; 
+        const img = enemyImages[Math.floor(Math.random() * enemyImages.length)];
+        
+        for(let i=0; i<cols; i++) {
+            enemies.push({
+                x: padding + spacing + (i * (enemyWidth + spacing)),
+                y: yPos,
+                width: enemyWidth,
+                height: 40,
+                img: img,
+                active: true,
+                startDescentY: yPos
+            });
+        }
+    }
+
+    function checkEnemiesBottom() {
+        for(let e of enemies) {
+            if(e.active && e.y + e.height > player.y) return true;
+        }
+        return false;
+    }
+
+    function gameOver() {
+        gameState = 'GAMEOVER';
+        clearInterval(mathInterval);
+        clearInterval(shootInterval);
+        document.getElementById('modal-title').innerHTML = "GAME OVER";
+        document.getElementById('modal-desc').innerHTML = `Score Final: ${score}<br>Les aliens ont envahi la terre.`;
+        document.getElementById('modal-screen').style.display = 'flex';
+    }
+
+    function winGame() {
+        gameState = 'WIN';
+        clearInterval(mathInterval);
+        clearInterval(shootInterval);
+        document.getElementById('modal-title').innerHTML = "VICTOIRE !";
+        document.getElementById('modal-desc').innerHTML = `Score Final: ${score}<br>Tu es un as des maths !`;
+        document.getElementById('modal-screen').style.display = 'flex';
+    }
+
+    function showNotification(text) {
+        const el = document.getElementById('phase-indicator');
+        el.innerText = text;
+        el.style.display = 'block';
+        el.style.opacity = 1;
+        el.style.transform = 'translate(-50%, -50%) scale(1)';
+        
+        setTimeout(() => {
+            el.style.display = 'none';
+        }, 1500);
+    }
+
+    /* --- KEYPAD LOGIC --- */
+    window.inputDigit = function(digit) {
+        if(userAnswer.length < 3) {
+            userAnswer += digit;
+            updateInputDisplay();
+        }
+    };
+
+    window.clearInput = function() {
+        userAnswer = "";
+        updateInputDisplay();
+    };
+
+    window.validateAnswer = function() {
+        if(userAnswer === "") return;
+        const val = parseInt(userAnswer);
+        if(val === currentQuestion.answer) {
+            endMathPhase(true);
+        } else {
+            endMathPhase(false);
+        }
+    };
+
+    function updateInputDisplay() {
+        document.getElementById('answer-input').innerText = userAnswer;
+    }
+
+    /* --- MAIN GAME LOOP --- */
+    function gameLoop(timestamp) {
+        const dt = (timestamp - lastTime) / 1000;
+        lastTime = timestamp;
+
+        update(dt);
+        draw();
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    function update(dt) {
+        // Animation de descente (lors d'une erreur)
+        if (isAnimatingDescent) {
+            descentProgress += dt; // Animation sur 1 seconde
+            const t = Math.min(descentProgress / 1.0, 1.0);
+            enemies.forEach(e => {
+                e.y = e.startDescentY + (60 * t);
+            });
+        }
+
+        if (gameState !== 'SHOOT') {
+            // Mise à jour des particules même en dehors de la phase shoot
+            particles.forEach(p => {
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= dt;
+            });
+            particles = particles.filter(p => p.life > 0);
+            return;
+        }
+
+        // Player Movement
+        const targetX = inputX - player.width / 2;
+        player.x += (targetX - player.x) * 10 * dt;
+        
+        if(player.x < 0) player.x = 0;
+        if(player.x > canvas.width - player.width) player.x = canvas.width - player.width;
+
+        // Shooting
+        if(player.isShooting && performance.now() - player.lastShot > 250) {
+            playLaserSound();
+            bullets.push({
+                x: player.x + player.width/2 - 2,
+                y: player.y,
+                width: 4,
+                height: 15,
+                active: true
+            });
+            player.lastShot = performance.now();
+        }
+
+        // Update Bullets
+        bullets.forEach(b => {
+            b.y -= 400 * dt;
+            if(b.y < -20) b.active = false;
+            
+            enemies.forEach(e => {
+                if(e.active && b.active && 
+                   b.x < e.x + e.width &&
+                   b.x + b.width > e.x &&
+                   b.y < e.y + e.height &&
+                   b.height + b.y > e.y) {
+                       e.active = false;
+                       b.active = false;
+                       playExplosionSound();
+                       createExplosion(e.x + e.width/2, e.y + e.height/2);
+                       score += 10;
+                       document.getElementById('score-display').innerText = score;
+                   }
+            });
+        });
+
+        bullets = bullets.filter(b => b.active);
+        enemies = enemies.filter(e => e.active);
+
+        // Update Particles
+        particles.forEach(p => {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.life -= dt;
+        });
+        particles = particles.filter(p => p.life > 0);
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw Enemies
+        enemies.forEach(e => {
+            if(e.active) {
+                try {
+                   ctx.drawImage(e.img, e.x, e.y, e.width, e.height);
+                } catch(err) {
+                    ctx.fillStyle = 'green';
+                    ctx.fillRect(e.x, e.y, e.width, e.height);
+                }
+            }
+        });
+
+        // Draw Player
+        if (gameState === 'SHOOT' || gameState === 'MATH') {
+            try {
+                ctx.drawImage(imgPlayer, player.x, player.y, player.width, player.height);
+            } catch(err) {
+                ctx.fillStyle = 'blue';
+                ctx.fillRect(player.x, player.y, player.width, player.height);
+            }
+        }
+
+        // Draw Bullets
+        bullets.forEach(b => {
+            if(b.active) {
+                try {
+                    ctx.drawImage(imgLaser, b.x - 2, b.y, 9, 30);
+                } catch(err) {
+                    ctx.fillStyle = 'red';
+                    ctx.fillRect(b.x, b.y, b.width, b.height);
+                }
+            }
+        });
+
+        // Draw Particles (Plus grandes)
+        particles.forEach(p => {
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = p.life;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+        });
+    }
+
+    function createExplosion(x, y) {
+        // Effet plus grand (plus de particules et plus grosses)
+        const colors = ['#FFEB3B', '#FF9800', '#F44336', '#FFFFFF'];
+        for(let i=0; i<30; i++) {
+            particles.push({
+                x: x,
+                y: y,
+                vx: (Math.random() - 0.5) * 400,
+                vy: (Math.random() - 0.5) * 400,
+                life: 0.8 + Math.random() * 0.4, 
+                radius: 2 + Math.random() * 6, // Particules plus grosses
+                color: colors[Math.floor(Math.random() * colors.length)]
+            });
+        }
+    }
+
+</script>
+</body>
+</html>
