@@ -27,17 +27,22 @@
             width: 100%;
             max-width: 600px;
             height: 100%;
-            max-height: 800px;
+            max-height: 100vh; /* Utilise toute la hauteur dispo */
             background: radial-gradient(circle at bottom, #1b1b2a 0%, #000000 100%);
             border: 2px solid #333;
             box-shadow: 0 0 20px rgba(0, 150, 255, 0.2);
             overflow: hidden;
+            display: flex;
+            flex-direction: column;
         }
 
         canvas {
             display: block;
             width: 100%;
             height: 100%;
+            position: absolute;
+            top: 0; left: 0;
+            z-index: 1;
         }
 
         /* UI Overlay (Top Bar) */
@@ -67,8 +72,10 @@
             bottom: 0;
             left: 0;
             width: 100%;
-            height: 55%; /* Prend la moitié basse de l'écran */
-            background: rgba(13, 13, 21, 0.95);
+            /* Adaptation mobile : prend la place nécessaire mais max 60% */
+            height: auto;
+            max-height: 65%;
+            background: rgba(13, 13, 21, 0.98);
             border-top: 4px solid #4CAF50;
             border-top-left-radius: 20px;
             border-top-right-radius: 20px;
@@ -76,6 +83,7 @@
             flex-direction: column;
             align-items: center;
             padding: 10px;
+            padding-bottom: 20px; /* Espace pour le bas des écrans tactiles */
             box-sizing: border-box;
             z-index: 20;
             transition: transform 0.3s ease-out;
@@ -83,34 +91,41 @@
 
         #question-display {
             font-family: 'Press Start 2P', cursive;
-            font-size: 24px;
+            font-size: 24px; /* Un peu plus petit pour mobile */
             color: #FFD700;
-            margin: 15px 0;
+            margin: 10px 0;
             text-align: center;
             letter-spacing: 2px;
+            min-height: 30px;
+        }
+
+        .correction-highlight {
+            color: #4CAF50; /* Vert pour la correction */
+            text-decoration: underline;
         }
 
         #answer-input {
-            font-size: 32px;
+            font-size: 28px;
             background: #222;
             color: white;
             border: 2px solid #555;
-            padding: 10px;
-            width: 150px;
+            padding: 8px;
+            width: 140px;
             text-align: center;
             border-radius: 8px;
             margin-bottom: 10px;
             font-family: 'Press Start 2P', cursive;
+            min-height: 40px;
         }
 
         /* Keypad Styling */
         #keypad {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
+            gap: 6px;
             width: 100%;
             max-width: 350px;
-            flex-grow: 1;
+            flex-grow: 1; /* Remplit l'espace restant */
         }
 
         .key {
@@ -118,7 +133,7 @@
             border: none;
             border-radius: 8px;
             color: white;
-            font-size: 24px;
+            font-size: 20px;
             font-weight: bold;
             cursor: pointer;
             transition: background 0.1s;
@@ -126,6 +141,8 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            padding: 15px 0; /* Plus de zone tactile */
+            touch-action: manipulation;
         }
 
         .key:active {
@@ -134,15 +151,15 @@
         }
 
         .key-num { background: #4a4a6a; }
-        .key-clear { background: #d32f2f; font-size: 16px; }
-        .key-validate { background: #388E3C; font-size: 16px; grid-column: span 3; margin-top: 5px;}
+        .key-clear { background: #d32f2f; font-size: 14px; }
+        .key-validate { background: #388E3C; font-size: 16px; grid-column: span 3; margin-top: 5px; padding: 15px 0;}
 
         /* Timers */
         #math-timer-bar {
             width: 100%;
-            height: 10px;
+            height: 8px;
             background: #333;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
             border-radius: 5px;
             overflow: hidden;
         }
@@ -157,7 +174,7 @@
         /* Phase Indicator */
         #phase-indicator {
             position: absolute;
-            top: 50%;
+            top: 40%;
             left: 50%;
             transform: translate(-50%, -50%);
             font-family: 'Press Start 2P', cursive;
@@ -168,6 +185,7 @@
             z-index: 30;
             pointer-events: none;
             display: none;
+            width: 80%;
         }
 
         /* Start / Game Over Screen */
@@ -187,7 +205,7 @@
         }
 
         h1 { font-family: 'Press Start 2P', cursive; color: #4CAF50; font-size: 28px; line-height: 1.5; margin-bottom: 10px;}
-        p { font-size: 18px; max-width: 80%; line-height: 1.4; color: #ccc; }
+        p { font-size: 16px; max-width: 85%; line-height: 1.4; color: #ccc; }
         
         .btn-start {
             background: #2196F3;
@@ -222,6 +240,13 @@
             display: none;
             z-index: 15;
             text-shadow: 2px 2px 0 black;
+        }
+
+        @media (max-height: 600px) {
+            .key { padding: 10px 0; font-size: 16px; }
+            #question-display { font-size: 18px; margin: 5px 0; }
+            #answer-input { font-size: 20px; padding: 5px; }
+            #keypad { gap: 4px; }
         }
 
     </style>
@@ -269,10 +294,10 @@
         <h1 id="modal-title">MATH<br>INVADERS</h1>
         <p id="modal-desc">
             Les aliens attaquent !<br><br>
-            1. Résous l'opération à trou.<br>
+            1. Résous l'opération.<br>
             2. Tu as 20 secondes.<br>
-            3. Si c'est juste, tu as 10 secondes pour tirer !<br>
-            4. Utilise la souris ou le doigt pour bouger et tirer.
+            3. Si c'est juste, tu tires !<br>
+            4. Si tu te trompes, ils avancent.
         </p>
         <button class="btn-start" onclick="startGame()">JOUER</button>
     </div>
@@ -404,11 +429,13 @@
 
     /* --- MATH LOGIC --- */
     function generateQuestion() {
+        // type: 'add' or 'sub'
+        // unknown: 'a', 'b', or 'result' (new)
         const type = Math.random() > 0.5 ? 'add' : 'sub';
         let a, b, result;
         
         if (type === 'add') {
-            result = Math.floor(Math.random() * 15) + 5;
+            result = Math.floor(Math.random() * 15) + 5; // Result 5 to 20
             a = Math.floor(Math.random() * (result - 1)) + 1;
             b = result - a;
         } else {
@@ -417,19 +444,37 @@
             result = a - b;
         }
 
-        const hideA = Math.random() > 0.5;
+        const rand = Math.random();
+        let unknown = 'result'; // 33% chance
+        if (rand < 0.33) unknown = 'a';
+        else if (rand < 0.66) unknown = 'b';
+        else unknown = 'result';
+
         let text = "";
         let answer = 0;
 
         if (type === 'add') {
-            if (hideA) { text = `? + ${b} = ${result}`; answer = a; } 
-            else { text = `${a} + ? = ${result}`; answer = b; }
+            if (unknown === 'a') { text = `? + ${b} = ${result}`; answer = a; }
+            else if (unknown === 'b') { text = `${a} + ? = ${result}`; answer = b; }
+            else { text = `${a} + ${b} = ?`; answer = result; }
         } else {
-            if (hideA) { text = `? - ${b} = ${result}`; answer = a; } 
-            else { text = `${a} - ? = ${result}`; answer = b; }
+            if (unknown === 'a') { text = `? - ${b} = ${result}`; answer = a; }
+            else if (unknown === 'b') { text = `${a} - ? = ${result}`; answer = b; }
+            else { text = `${a} - ${b} = ?`; answer = result; }
         }
 
-        return { text, answer };
+        // Store details for correction display
+        return { text, answer, a, b, result, type, unknown };
+    }
+
+    function getCorrectionHTML(q) {
+        // Reconstruct string with green answer
+        let valA = q.unknown === 'a' ? `<span class="correction-highlight">${q.a}</span>` : q.a;
+        let valB = q.unknown === 'b' ? `<span class="correction-highlight">${q.b}</span>` : q.b;
+        let valR = q.unknown === 'result' ? `<span class="correction-highlight">${q.result}</span>` : q.result;
+        
+        if (q.type === 'add') return `${valA} + ${valB} = ${valR}`;
+        else return `${valA} - ${valB} = ${valR}`;
     }
 
     /* --- GAME LOOP FUNCTIONS --- */
@@ -458,12 +503,17 @@
         
         spawnEnemyRow();
 
-        document.getElementById('level-display').innerText = `${questionIndex}/${maxQuestions}`;
+        // Correction "un sur 20"
+        document.getElementById('level-display').innerText = questionIndex; 
         document.getElementById('math-interface').style.display = 'flex';
         document.getElementById('shoot-timer').style.display = 'none';
+
+        // Restaurer l'affichage du clavier et de l'input (s'ils ont été cachés lors d'une erreur précédente)
+        document.getElementById('keypad').style.display = 'grid';
+        document.getElementById('answer-input').style.display = 'block';
         
         currentQuestion = generateQuestion();
-        document.getElementById('question-display').innerText = currentQuestion.text;
+        document.getElementById('question-display').innerHTML = currentQuestion.text; // Use innerHTML
         userAnswer = "";
         updateInputDisplay();
 
@@ -484,35 +534,52 @@
 
     function endMathPhase(success) {
         clearInterval(mathInterval);
-        document.getElementById('math-interface').style.display = 'none';
         
         if (success) {
             showNotification("BRAVO ! TIRE !");
-            startShootPhase();
+            // On descend quand même (éviter superposition) puis on tire
+            triggerDescentAnimation(() => {
+                document.getElementById('math-interface').style.display = 'none';
+                startShootPhase();
+            });
         } else {
             showNotification("DOMMAGE...");
-            triggerDescentAnimation();
+            // Affiche la correction
+            document.getElementById('question-display').innerHTML = getCorrectionHTML(currentQuestion);
+            
+            // Masquer le pavé et l'input pour voir le jeu derrière
+            document.getElementById('keypad').style.display = 'none';
+            document.getElementById('answer-input').style.display = 'none';
+
+            // On descend, on attend pour lire la correction, puis suite
+            triggerDescentAnimation(() => {
+                setTimeout(() => {
+                    document.getElementById('math-interface').style.display = 'none';
+                    if(checkEnemiesBottom()) {
+                        gameOver();
+                    } else {
+                        if(questionIndex < maxQuestions) {
+                            startMathPhase();
+                        } else {
+                            winGame();
+                        }
+                    }
+                }, 2000); // 2s de pause pour lire
+            });
         }
     }
 
-    function triggerDescentAnimation() {
+    function triggerDescentAnimation(callback) {
         isAnimatingDescent = true;
         descentProgress = 0;
-        const jump = 60;
         enemies.forEach(e => e.startDescentY = e.y);
         
-        // On attend la fin de l'animation pour décider de la suite
+        // La fonction update gère l'animation. On utilise un timeout pour déclencher le callback
         setTimeout(() => {
             isAnimatingDescent = false;
-            if(checkEnemiesBottom()) {
-                gameOver();
-            } else {
-                if(questionIndex < maxQuestions) {
-                    startMathPhase();
-                } else {
-                    winGame();
-                }
-            }
+            // Assure position finale
+            enemies.forEach(e => e.y = e.startDescentY + 60);
+            if(callback) callback();
         }, 1000);
     }
 
@@ -637,7 +704,7 @@
     }
 
     function update(dt) {
-        // Animation de descente (lors d'une erreur)
+        // Animation de descente (lors d'une erreur OU réussite)
         if (isAnimatingDescent) {
             descentProgress += dt; // Animation sur 1 seconde
             const t = Math.min(descentProgress / 1.0, 1.0);
